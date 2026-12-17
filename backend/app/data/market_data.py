@@ -22,12 +22,11 @@ class MarketDataEngine:
         if data.empty:
             raise ValueError("No market data received.")
 
-        # Handle multi-level column names if returned
+        # Handle multi-level column names
         if isinstance(data.columns, pd.MultiIndex):
             data.columns = data.columns.get_level_values(0)
 
-        # Clean the dataset
-        data = data.dropna()
+        # Preserve raw data for validation
         data = data.reset_index()
 
         print(f"Successfully fetched {len(data)} records.")
