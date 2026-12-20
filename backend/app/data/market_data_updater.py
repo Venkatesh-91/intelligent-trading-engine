@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 
 import pandas as pd
@@ -51,11 +50,16 @@ class MarketDataUpdater:
             )
 
             # Step 5: Store new records
-            storage.save_market_data(
+            records_saved, duplicates_skipped = storage.save_market_data(
                 new_data,
                 self.symbol
             )
 
+            # Step 6: Display update summary
+            print("\nUpdate Summary")
+            print("-------------------------")
+            print(f"New records saved: {records_saved}")
+            print(f"Duplicates skipped: {duplicates_skipped}")
             print("\nMarket data update completed!")
 
         finally:

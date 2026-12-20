@@ -18,7 +18,6 @@ class MarketDataStorage:
         duplicates_skipped = 0
 
         try:
-            # Retrieve existing timestamps for this symbol
             existing_records = (
                 self.session.query(MarketData.timestamp)
                 .filter(MarketData.symbol == symbol)
@@ -37,7 +36,6 @@ class MarketDataStorage:
                     .to_pydatetime()
                 )
 
-                # Skip records that already exist
                 if timestamp in existing_timestamps:
                     duplicates_skipped += 1
                     continue
@@ -62,9 +60,14 @@ class MarketDataStorage:
             print(f"Successfully saved: {records_saved}")
             print(f"Duplicates skipped: {duplicates_skipped}")
 
+            return records_saved, duplicates_skipped
+
         except Exception as error:
             self.session.rollback()
-            print(f"Error saving market data: {error}")
+            raise RuntimeError(
+                f"Error saving market data: {error}"
+            ) from error                       
+            
     def get_market_data(self, symbol):
 
         try:
