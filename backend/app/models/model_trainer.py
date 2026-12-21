@@ -9,9 +9,12 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     f1_score,
+    roc_auc_score,
     classification_report,
     confusion_matrix
 )
+
+from sklearn.dummy import DummyClassifier
 
 from backend.app.models.dataset_preparation import (
     TradingDatasetBuilder
@@ -32,10 +35,11 @@ class TradingModelTrainer:
         self.random_state = random_state
 
         self.model = RandomForestClassifier(
-            n_estimators=200,
-            max_depth=10,
-            min_samples_split=10,
-            min_samples_leaf=5,
+            n_estimators=300,
+            max_depth=8,
+            min_samples_split=15,
+            min_samples_leaf=8,
+            max_features="sqrt",
             class_weight="balanced",
             random_state=random_state,
             n_jobs=-1
@@ -65,7 +69,7 @@ class TradingModelTrainer:
 
         self.feature_columns = X.columns.tolist()
 
-        return X, y
+        return X, y, dataset
 
     # 2. Chronological train-test split
     def split_data(self, X, y):
@@ -87,7 +91,31 @@ class TradingModelTrainer:
 
         return X_train, X_test, y_train, y_test
 
-    # 3. Train model
+    # 3. Baseline comparison
+    def evaluate_baseline(self, X_train, X_test, y_train, y_test):
+
+        baseline = DummyClassifier(
+            strategy="most_frequent"
+        )
+
+        baseline.fit(X_train, y_train)
+
+        predictions = baseline.predict(X_test)
+
+        baseline_accuracy = accuracy_score(
+            y_test,
+            predictions
+        )
+
+        print("\nBaseline Model")
+        print("-------------------------")
+        print(
+            f"Baseline Accuracy: {baseline_accuracy:.4f}"
+        )
+
+        return baseline_accuracy
+
+    # 4. Train model
     def train_model(self, X_train, y_train):
 
         print("\nTraining Random Forest model...")
@@ -99,10 +127,14 @@ class TradingModelTrainer:
 
         print("Model training completed.")
 
-    # 4. Evaluate model
+    # 5. Evaluate model
     def evaluate_model(self, X_test, y_test):
 
         predictions = self.model.predict(X_test)
+
+        probabilities = self.model.predict_proba(X_test)
+
+        upward_probability = probabilities[:, 1]
 
         self.metrics = {
             "accuracy": accuracy_score(
@@ -125,6 +157,11 @@ class TradingModelTrainer:
                 y_test,
                 predictions,
                 zero_division=0
+            ),
+
+            "roc_auc": roc_auc_score(
+                y_test,
+                upward_probability
             )
         }
 
@@ -156,9 +193,9 @@ class TradingModelTrainer:
             )
         )
 
-        return self.metrics
+        return predictions, probabilities
 
-    # 5. Analyze feature importance
+    # 6. Analyze feature importance
     def analyze_feature_importance(self):
 
         importance = pd.DataFrame({
@@ -180,7 +217,28 @@ class TradingModelTrainer:
 
         return importance
 
-    # 6. Save trained model
+    # 7. Generate probability-based prediction
+    def generate_prediction(self, X):
+
+        probabilities = self.model.predict_proba(X)
+
+        results = pd.DataFrame({
+            "Downward_Probability": probabilities[:, 0],
+            "Upward_Probability": probabilities[:, 1]
+        })
+
+        results["Prediction"] = (
+            results["Upward_Probability"] >= 0.5
+        ).astype(int)
+
+        results["Signal"] = results["Prediction"].map({
+            0: "DOWN",
+            1: "UP"
+        })
+
+        return results
+
+    # 8. Save trained model
     def save_model(self):
 
         model_path = os.path.join(
@@ -203,13 +261,20 @@ class TradingModelTrainer:
             f"\nModel saved successfully: {model_path}"
         )
 
-    # 7. Execute complete training pipeline
+    # 9. Execute complete training pipeline
     def run_training_pipeline(self):
 
-        X, y = self.prepare_data()
+        X, y, dataset = self.prepare_data()
 
         X_train, X_test, y_train, y_test = (
             self.split_data(X, y)
+        )
+
+        self.evaluate_baseline(
+            X_train,
+            X_test,
+            y_train,
+            y_test
         )
 
         self.train_model(
@@ -223,6 +288,15 @@ class TradingModelTrainer:
         )
 
         self.analyze_feature_importance()
+
+        latest_prediction = self.generate_prediction(
+            X_test.tail(5)
+        )
+
+        print("\nLatest Test Predictions")
+        print("-------------------------")
+
+        print(latest_prediction.to_string(index=False))
 
         self.save_model()
 
