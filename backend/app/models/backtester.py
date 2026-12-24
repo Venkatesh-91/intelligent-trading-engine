@@ -1,5 +1,4 @@
 
-
 import math
 import pandas as pd
 
@@ -171,6 +170,14 @@ class TradingBacktester:
             "Datetime"
         ).reset_index(drop=True)
 
+        # Record initial portfolio value before any trades.
+        first_timestamp = data.iloc[0]["Datetime"]
+
+        self.equity_curve.append({
+            "Datetime": first_timestamp,
+            "Portfolio_Value": self.initial_capital
+        })
+
         for i in range(1, len(data)):
 
             previous_row = data.iloc[i - 1]
@@ -218,6 +225,7 @@ class TradingBacktester:
                 "End of Backtest"
             )
 
+            # Reflect final liquidation fees in equity.
             self.equity_curve[-1]["Portfolio_Value"] = self.capital
 
         return self.get_results()
@@ -256,4 +264,3 @@ class TradingBacktester:
             "trades": trades,
             "equity_curve": equity
         }
-
