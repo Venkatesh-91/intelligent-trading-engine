@@ -79,3 +79,24 @@ def get_latest_prediction():
             status_code=503,
             detail=str(error)
         )
+
+
+@app.get("/api/v1/backtest")
+def run_backtest():
+
+    try:
+        service = TradingService()
+
+        return service.run_backtest()
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
+
+    except (ValueError, RuntimeError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
